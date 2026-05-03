@@ -19,6 +19,8 @@ import android.os.IBinder
 import com.vcam.app.camera.FileVideoSource
 import com.vcam.app.camera.RtmpVideoSource
 import com.vcam.app.camera.ScreenVideoSource
+import com.vcam.app.camera.device.CameraDeviceState
+import com.vcam.app.camera.device.VirtualCameraFactory
 import com.vcam.app.databinding.FragmentHomeBinding
 import com.vcam.app.service.VCamService
 
@@ -29,6 +31,7 @@ class HomeFragment : Fragment() {
 
     private var vcamService: VCamService? = null
     private var isBound = false
+    private var currentInjectionState: CameraDeviceState = CameraDeviceState.Uninitialized
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -99,6 +102,8 @@ class HomeFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        // Display device support info
+        displayDeviceSupportInfo()
         checkPermissions()
 
         binding.cardVideo.setOnClickListener {
@@ -124,6 +129,7 @@ class HomeFragment : Fragment() {
         binding.btnStop.setOnClickListener {
             vcamService?.stopVirtualCamera()
             stopFloatService()
+            updateInjectionStatus(CameraDeviceState.Closed)
             Toast.makeText(context, "Injection stopped", Toast.LENGTH_SHORT).show()
         }
 
@@ -137,6 +143,53 @@ class HomeFragment : Fragment() {
                 }
             } else {
                 stopFloatService()
+            }
+        }
+
+        // Register listener for state changes from VCam service
+        vcamService?.setOnInjectionStateChangedListener { state ->
+            updateInjectionStatus(state)
+        }
+
+        vcamService?.setOnInjectionErrorListener { code, message ->
+            updateInjectionStatus(CameraDeviceState.Error(Exception(message)))
+            Toast.makeText(context, "Error: $message", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun displayDeviceSupportInfo() {
+        val supportInfo = VirtualCameraFactory.getSupportInfo()
+        val isSupported = VirtualCameraFactory.isSupported()
+        
+        // In a real app, this could be displayed in a TextureView or overlay
+        if (!isSupported) {
+            Toast.makeText(context, "⚠️ Device may not support full virtual camera injection", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun updateInjectionStatus(state: CameraDeviceState) {
+        currentInjectionState = state
+        // Update UI based on state
+        when (state) {
+            is CameraDeviceState.Streaming -> {
+                binding.btnStop.alpha = 1f
+                binding.btnStop.isEnabled = true
+            }
+            is CameraDeviceState.Paused -> {
+                binding.btnStop.alpha = 0.7f
+                binding.btnStop.isEnabled = true
+            }
+            is CameraDeviceState.Opened, CameraDeviceState.Initialized -> {
+                binding.btnStop.alpha = 0.5f
+                binding.btnStop.isEnabled = true
+            }
+            is CameraDeviceState.Error -> {
+                binding.btnStop.alpha = 1f
+                binding.btnStop.isEnabled = true
+            }
+            else -> {
+                binding.btnStop.alpha = 0.3f
+                binding.btnStop.isEnabled = false
             }
         }
     }
