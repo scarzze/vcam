@@ -20,9 +20,16 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Wake lock to keep screen on during streaming -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Virtual Camera (Android 14+) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.CAPTURE_VIDEO_OUTPUT" />
 
     <uses-feature
         android:name="android.hardware.camera"
+        android:required="false" />
+    <!-- Virtual Camera feature (Android 14+) -->
+    <uses-feature
+        android:name="android.hardware.camera.capability.virtual_camera"
         android:required="false" />
 
     <application
@@ -80,6 +87,13 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Virtual Camera Provider (Android 14+) -->
+        <provider
+            android:name=".camera.device.VirtualCameraProvider"
+            android:authorities="com.vcam.app.camera.virtual"
+            android:enabled="true"
+            android:exported="false" />
 
     </application>
 
